@@ -1,121 +1,401 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'crypto_utils.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const CipherApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class CipherApp extends StatelessWidget {
+  const CipherApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+    return const MaterialApp(
+      title: 'Encriptador',
+      debugShowCheckedModeBanner: false,
+      home: HomePage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
+// Pantalla principal con tabs de encriptar/desencriptar
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+        title: const Text('Encriptador de archivos'),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Encriptar'),
+            Tab(text: 'Desencriptar'),
+          ],
+        ),
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+      body: TabBarView(
+        controller: _tabController,
+        children: const [EncryptTab(), DecryptTab()],
+      ),
+    );
+  }
+}
+
+// Card para seleccionar un archivo con boton
+class FilePickerCard extends StatelessWidget {
+  final String title;
+  final String? filePath;
+  final String placeholder;
+  final VoidCallback onSelect;
+
+  const FilePickerCard({
+    super.key,
+    required this.title,
+    required this.filePath,
+    required this.placeholder,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('You have pushed the button this many times:'),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
             Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+              filePath ?? placeholder,
+              style: TextStyle(
+                color: filePath != null ? Colors.black87 : Colors.grey,
+                fontSize: 12,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: onSelect,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blueGrey.shade700,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Seleccionar archivo'),
+              ),
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+    );
+  }
+}
+
+// Mensaje de exito o error
+class StatusMessage extends StatelessWidget {
+  final String message;
+  final bool isError;
+
+  const StatusMessage({super.key, required this.message, required this.isError});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      message,
+      style: TextStyle(
+        color: isError ? Colors.red : Colors.green.shade700,
+        fontSize: 13,
+      ),
+    );
+  }
+}
+
+class EncryptTab extends StatefulWidget {
+  const EncryptTab({super.key});
+  @override
+  State<EncryptTab> createState() => _EncryptTabState();
+}
+
+class _EncryptTabState extends State<EncryptTab> {
+  String? _publicKeyPath;
+  String? _inputFilePath;
+  bool _loading = false;
+  String? _statusMessage;
+  bool _isError = false;
+
+  Future<void> _pickPublicKey() async {
+    final result = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Seleccionar clave publica RSA',
+    );
+    if (result != null && result.files.single.path != null) {
+      setState(() {
+        _publicKeyPath = result.files.single.path;
+        _statusMessage = null;
+      });
+    }
+  }
+
+  Future<void> _pickInputFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Seleccionar archivo a encriptar',
+    );
+    if (result != null && result.files.single.path != null) {
+      setState(() {
+        _inputFilePath = result.files.single.path;
+        _statusMessage = null;
+      });
+    }
+  }
+
+  Future<void> _encrypt() async {
+    if (_publicKeyPath == null || _inputFilePath == null) {
+      setState(() {
+        _statusMessage = 'Selecciona la clave publica y el archivo a encriptar';
+        _isError = true;
+      });
+      return;
+    }
+
+    final fileName = _inputFilePath!.split(Platform.pathSeparator).last;
+    final outputPath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Guardar archivo encriptado',
+      fileName: '$fileName.enc',
+    );
+    if (outputPath == null) return;
+
+    setState(() { _loading = true; _statusMessage = null; });
+
+    try {
+      await CryptoUtils.encryptFile(
+        publicKeyPath: _publicKeyPath!,
+        inputPath: _inputFilePath!,
+        outputPath: outputPath,
+      );
+      setState(() {
+        _statusMessage = 'Archivo encriptado en:\n$outputPath';
+        _isError = false;
+      });
+    } catch (e) {
+      setState(() {
+        _statusMessage = 'Error al encriptar: $e';
+        _isError = true;
+      });
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilePickerCard(
+            title: 'Clave Publica RSA',
+            filePath: _publicKeyPath,
+            placeholder: 'Ninguna clave seleccionada...',
+            onSelect: _pickPublicKey,
+          ),
+          FilePickerCard(
+            title: 'Archivo a Encriptar',
+            filePath: _inputFilePath,
+            placeholder: 'Ningun archivo seleccionado...',
+            onSelect: _pickInputFile,
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: _loading ? null : _encrypt,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo.shade700,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: _loading
+                ? const SizedBox(
+                    height: 20, width: 20,
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                  )
+                : const Text('Encriptar archivo'),
+          ),
+          if (_statusMessage != null) ...[
+            const SizedBox(height: 16),
+            StatusMessage(message: _statusMessage!, isError: _isError),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class DecryptTab extends StatefulWidget {
+  const DecryptTab({super.key});
+  @override
+  State<DecryptTab> createState() => _DecryptTabState();
+}
+
+class _DecryptTabState extends State<DecryptTab> {
+  late String _privateKeyPath;
+  String? _inputFilePath;
+  String? _outputFilePath;
+  bool _loading = false;
+  String? _statusMessage;
+  bool _isError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _privateKeyPath = CryptoUtils.defaultPrivateKeyPath;
+  }
+
+  Future<void> _pickPrivateKey() async {
+    final result = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Seleccionar clave privada RSA',
+    );
+    if (result != null && result.files.single.path != null) {
+      setState(() {
+        _privateKeyPath = result.files.single.path!;
+        _statusMessage = null;
+      });
+    }
+  }
+
+  Future<void> _pickInputFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Seleccionar archivo encriptado',
+    );
+    if (result != null && result.files.single.path != null) {
+      setState(() {
+        _inputFilePath = result.files.single.path;
+        _statusMessage = null;
+      });
+    }
+  }
+
+  Future<void> _pickOutputFile() async {
+    String defaultName = 'decrypted_file';
+    if (_inputFilePath != null) {
+      defaultName = _inputFilePath!.split(Platform.pathSeparator).last;
+      if (defaultName.endsWith('.enc')) {
+        defaultName = defaultName.substring(0, defaultName.length - 4);
+      }
+    }
+
+    final outputPath = await FilePicker.platform.saveFile(
+      dialogTitle: 'Guardar archivo desencriptado',
+      fileName: defaultName,
+    );
+    if (outputPath != null) {
+      setState(() {
+        _outputFilePath = outputPath;
+        _statusMessage = null;
+      });
+    }
+  }
+
+  Future<void> _decrypt() async {
+    if (_inputFilePath == null || _outputFilePath == null) {
+      setState(() {
+        _statusMessage = 'Selecciona el archivo encriptado y el destino';
+        _isError = true;
+      });
+      return;
+    }
+
+    setState(() { _loading = true; _statusMessage = null; });
+
+    try {
+      await CryptoUtils.decryptFile(
+        privateKeyPath: _privateKeyPath,
+        inputPath: _inputFilePath!,
+        outputPath: _outputFilePath!,
+      );
+      setState(() {
+        _statusMessage = 'Archivo desencriptado en:\n$_outputFilePath';
+        _isError = false;
+      });
+    } catch (e) {
+      setState(() {
+        _statusMessage = 'Error al desencriptar: $e';
+        _isError = true;
+      });
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilePickerCard(
+            title: 'Clave Privada RSA',
+            filePath: _privateKeyPath,
+            placeholder: 'Ninguna clave seleccionada...',
+            onSelect: _pickPrivateKey,
+          ),
+          FilePickerCard(
+            title: 'Archivo Encriptado',
+            filePath: _inputFilePath,
+            placeholder: 'Ningun archivo seleccionado...',
+            onSelect: _pickInputFile,
+          ),
+          FilePickerCard(
+            title: 'Archivo Destino',
+            filePath: _outputFilePath,
+            placeholder: 'Selecciona donde guardar el resultado...',
+            onSelect: _pickOutputFile,
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: _loading ? null : _decrypt,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo.shade700,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: _loading
+                ? const SizedBox(
+                    height: 20, width: 20,
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                  )
+                : const Text('Desencriptar archivo'),
+          ),
+          if (_statusMessage != null) ...[
+            const SizedBox(height: 16),
+            StatusMessage(message: _statusMessage!, isError: _isError),
+          ],
+        ],
       ),
     );
   }
